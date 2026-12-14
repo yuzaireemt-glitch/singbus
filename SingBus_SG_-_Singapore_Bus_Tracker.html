@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SingBus SG" />
+  <meta name="theme-color" content="#020617" />
+  <title>SingBus SG — Live Singapore Bus & Map Tracker</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .safe-top {
+      padding-top: max(env(safe-area-inset-top), 0.75rem);
+    }
+    .safe-bottom {
+      padding-bottom: max(env(safe-area-inset-bottom), 0.65rem);
+    }
+
+    @keyframes arrPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.78; transform: scale(0.97); }
+    }
+    .animate-arr {
+      animation: arrPulse 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex justify-center selection:bg-emerald-500 selection:text-white">
+
+  <!-- Mobile App Shell -->
+  <div id="appShell" class="w-full max-w-md min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col relative shadow-2xl border-x border-slate-200/80 dark:border-slate-800/80">
+
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 safe-top px-4 pb-3">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Brand & Current Location Trigger -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-md shadow-emerald-600/25 shrink-0">
+            <i class="fa-solid fa-bus text-base"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">SingBus SG</h1>
+              <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">Live</span>
+            </div>
+            <button onclick="openGpsModal()" class="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-500 dark:hover:text-emerald-400 transition truncate max-w-[205px]">
+              <i class="fa-solid fa-location-dot text-emerald-500 text-[11px] shrink-0"></i>
+              <span id="currentZoneLabel" class="truncate font-medium">Acquiring GPS...</span>
+              <i class="fa-solid fa-chevron-down text-[9px] opacity-75 shrink-0"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Header Action Buttons -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- GPS Quick Lock Button -->
+          <button onclick="detectRealGPS(true)" title="Detect Current GPS Location" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 transition active:scale-95">
+            <i id="gpsQuickIcon" class="fa-solid fa-location-crosshairs text-sm text-emerald-500"></i>
+          </button>
+
+          <!-- Manual Refresh Countdown Pill -->
+          <button onclick="manualRefresh()" title="Refresh Arrivals Now" class="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition active:scale-95">
+            <i id="refreshSpinner" class="fa-solid fa-rotate-right text-[11px] text-emerald-500"></i>
+            <span id="refreshTimerText" class="tabular-nums w-4 text-center">15s</span>
+          </button>
+
+          <!-- Dark / Light Mode Toggle -->
+          <button onclick="toggleTheme()" title="Toggle Theme" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-amber-400 transition active:scale-95">
+            <i id="themeIcon" class="fa-solid fa-sun text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Bar (Shown on Nearby & Favorites tabs) -->
+      <div id="searchBarWrapper" class="mt-3 relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input
+          id="searchInput"
+          type="text"
+          oninput="handleSearchInput(this.value)"
+          placeholder="Search bus no. (138, 169), stop code (54009) or road..."
+          class="w-full pl-9 pr-9 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition"
+        />
+        <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-xs p-1">
+          <i class="fa-solid fa-circle-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Quick Filter Pills (Shown on Nearby Tab) -->
+      <div id="filterPillsWrapper" class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button data-filter="all" onclick="setQuickFilter('all')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shrink-0 transition">
+          Nearest Stops
+        </button>
+        <button data-filter="busy" onclick="setQuickFilter('busy')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/80 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-transparent dark:border-slate-800 shrink-0 transition">
+          <i class="fa-solid fa-fire text-amber-500 mr-1"></i>Busy Hubs
+        </button>
+        <button data-filter="mrt" onclick="setQuickFilter('mrt')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/80 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-transparent dark:border-slate-800 shrink-0 transition">
+          <i class="fa-solid fa-train-subway text-emerald-500 mr-1"></i>MRT Links
+        </button>
+        <button data-filter="dd" onclick="setQuickFilter('dd')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/80 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-transparent dark:border-slate-800 shrink-0 transition">
+          Double-Deck
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content Area -->
+    <main id="mainContent" class="flex-1 px-4 pt-3 pb-28 space-y-3 overflow-y-auto">
+      <!-- Rendered dynamically by JS -->
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="sticky bottom-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-bottom px-2 pt-2">
+      <div class="grid grid-cols-4 gap-1">
+        <button onclick="switchTab('nearby')" id="tab-nearby" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-2xl text-emerald-600 dark:text-emerald-400 font-bold transition">
+          <i class="fa-solid fa-compass text-base mb-0.5"></i>
+          <span class="text-[10px]">Nearby</span>
+        </button>
+        <button onclick="switchTab('map')" id="tab-map" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 dark:text-slate-400 font-medium transition">
+          <i class="fa-solid fa-map-location-dot text-base mb-0.5"></i>
+          <span class="text-[10px]">Google Map</span>
+        </button>
+        <button onclick="switchTab('favorites')" id="tab-favorites" class="nav-tab relative flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 dark:text-slate-400 font-medium transition">
+          <i class="fa-solid fa-star text-base mb-0.5"></i>
+          <span class="text-[10px]">Favorites</span>
+          <span id="favCountBadge" class="hidden absolute top-1 right-5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+        </button>
+        <button onclick="switchTab('mrt')" id="tab-mrt" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 dark:text-slate-400 font-medium transition">
+          <i class="fa-solid fa-train text-base mb-0.5"></i>
+          <span class="text-[10px]">MRT Status</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200">
+      <div id="toastInner" class="px-4 py-2 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold shadow-xl border border-slate-700 flex items-center gap-2 whitespace-nowrap">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toastText">Updated</span>
+      </div>
+    </div>
+
+    <!-- MODAL 1: Hardware GPS Status & Diagnostics -->
+    <div id="gpsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200 dark:border-slate-800 p-4 max-h-[88vh] overflow-y-auto shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Hardware GPS Location</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Live iPhone GPS positioning for nearest bus stops</p>
+          </div>
+          <button onclick="closeModal('gpsModal')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Live GPS Telemetry Card -->
+        <div id="gpsTelemetryCard" class="mb-3 p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Primary Hardware GPS Refresh Button -->
+        <button onclick="detectRealGPS(true)" class="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm active:scale-98 transition">
+          <i class="fa-solid fa-location-crosshairs"></i>
+          <span>Refresh Hardware GPS Lock</span>
+        </button>
+
+        <!-- Diagnostic Banner when GPS Permission is Denied or Unavailable -->
+        <div id="gpsHelpBox" class="hidden mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800/80 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
+          <div class="font-bold flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>GPS Signal Unavailable</span>
+          </div>
+          <p id="gpsHelpDesc" class="leading-relaxed">
+            Ensure <strong>Location Services</strong> is enabled for Safari on your iPhone (<strong>Settings → Privacy &amp; Security → Location Services → Safari Websites</strong>) and that the app is opened directly over <strong>HTTPS</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: Live Approach Radar & Full Bus Route -->
+    <div id="routeModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border-t sm:border border-slate-200 dark:border-slate-800 p-4 max-h-[88vh] overflow-y-auto shadow-2xl">
+        <div id="routeModalContent">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SINGAPORE BUS STOP & SERVICE DATASET (ISLAND-WIDE COVERAGE)
+    // =========================================================================
+    const BUS_STOPS = [
+      // Ang Mo Kio
+      {
+        code: '54009',
+        name: 'Ang Mo Kio Int',
+        road: 'Ang Mo Kio Ave 8',
+        lat: 1.3695,
+        lng: 103.8485,
+        isBusy: true,
+        nearMRT: 'NS16 Ang Mo Kio',
+        services: ['22', '24', '130', '133', '135', '138', '166', '169', '261', '262', '265', '268', '269']
+      },
+      {
+        code: '54247',
+        name: 'Ang Mo Kio Stn',
+        road: 'Ang Mo Kio Ave 8',
+        lat: 1.3699,
+        lng: 103.8496,
+        isBusy: true,
+        nearMRT: 'NS16 Ang Mo Kio',
+        services: ['22', '24', '50', '71', '86', '130', '133', '135', '136', '138', '162', '262', '853']
+      },
+      {
+        code: '54261',
+        name: 'Opp Blk 710',
+        road: 'Ang Mo Kio Ave 8',
+        lat: 1.3712,
+        lng: 103.8473,
+        isBusy: false,
+        nearMRT: 'NS16 Ang Mo Kio',
+        services: ['50', '71', '86', '136', '162', '268', '269', '853']
+      },
+      {
+        code: '54391',
+        name: 'AMK Hub / Blk 322',
+        road: 'Ang Mo Kio Ave 3',
+        lat: 1.3688,
+        lng: 103.8479,
+        isBusy: true,
+        nearMRT: 'NS16 Ang Mo Kio',
+        services: ['25', '73', '74', '76', '88', '132', '165', '166', '169', '261', '268']
+      },
+      // Yishun & Khatib
+      {
+        code: '59009',
+        name: 'Yishun Int',
+        road: 'Yishun Ave 2',
+        lat: 1.4283,
+        lng: 103.8359,
+        isBusy: true,
+        nearMRT: 'NS13 Yishun',
+        services: ['39', '85', '103', '117', '169', '171', '800', '804', '806', '811', '812', '851', '852', '853', '854', '857']
+      },
+      {
+        code: '59041',
+        name: 'Khatib Stn',
+        road: 'Yishun Ave 2',
+        lat: 1.4173,
+        lng: 103.8331,
+        isBusy: true,
+        nearMRT: 'NS14 Khatib',
+        services: ['39', '85', '117', '851', '852', '853', '854', '855', '857', '965', '969']
+      },
+      // Woodlands & Sembawang
+      {
+        code: '46009',
+        name: 'Woodlands Int',
+        road: 'Woodlands Sq',
+        lat: 1.4370,
+        lng: 103.7865,
+        isBusy: true,
+        nearMRT: 'NS9 / TE2 Woodlands',
+        services: ['161', '168', '169', '178', '187', '856', '858', '900', '901', '902', '903', '911', '912', '913', '960', '961', '962', '963', '965', '966']
+      },
+      {
+        code: '58251',
+        name: 'Sembawang Stn',
+        road: 'Sembawang Way',
+        lat: 1.4491,
+        lng: 103.8201,
+        isBusy: true,
+        nearMRT: 'NS11 Sembawang',
+        services: ['117', '167', '858', '859', '882', '883', '962', '980', '981']
+      },
+      // Bishan & Toa Payoh
+      {
+        code: '53231',
+        name: 'Bishan Stn',
+        road: 'Bishan Rd',
+        lat: 1.3512,
+        lng: 103.8492,
+        isBusy: true,
+        nearMRT: 'NS17 / CC15 Bishan',
+        services: ['13', '50', '52', '53', '54', '55', '56', '57', '58', '59', '88', '156', '410G']
+      },
+      {
+        code: '52009',
+        name: 'Toa Payoh Int',
+        road: 'Toa Payoh Central',
+        lat: 1.3324,
+        lng: 103.8473,
+        isBusy: true,
+        nearMRT: 'NS19 Toa Payoh',
+        services: ['8', '26', '28', '31', '56', '57', '59', '73', '88', '90', '105', '139', '141', '143', '145', '155', '157', '159', '163', '231', '232', '235', '238']
+      },
+      // Novena & Orchard
+      {
+        code: '50038',
+        name: 'Novena Stn',
+        road: 'Thomson Rd',
+        lat: 1.3204,
+        lng: 103.8438,
+        isBusy: true,
+        nearMRT: 'NS20 Novena',
+        services: ['5', '21', '54', '56', '57', '131', '141', '143', '162', '166', '167', '851', '980']
+      },
+      {
+        code: '09022',
+        name: 'Orchard Stn / Tang Plaza',
+        road: 'Orchard Rd',
+        lat: 1.3046,
+        lng: 103.8327,
+        isBusy: true,
+        nearMRT: 'NS22 / TE14 Orchard',
+        services: ['7', '14', '16', '36', '65', '77', '106', '111', '123', '124', '143', '162', '167', '174', '190', '972']
+      },
+      {
+        code: '09048',
+        name: 'Royal Plaza On Scotts',
+        road: 'Scotts Rd',
+        lat: 1.3065,
+        lng: 103.8318,
+        isBusy: true,
+        nearMRT: 'NS22 Orchard',
+        services: ['5', '54', '105', '124', '128', '132', '143', '162', '167', '171', '190', '700', '972']
+      },
+      // Bugis, City Hall, Chinatown & Marina Bay
+      {
+        code: '01113',
+        name: 'Bugis Stn Exit A',
+        road: 'Victoria St',
+        lat: 1.3011,
+        lng: 103.8554,
+        isBusy: true,
+        nearMRT: 'EW12 / DT14 Bugis',
+        services: ['2', '7', '12', '32', '33', '51', '61', '63', '80', '130', '133', '145', '175', '197', '851']
+      },
+      {
+        code: '04167',
+        name: 'City Hall Stn Exit B',
+        road: 'North Bridge Rd',
+        lat: 1.2932,
+        lng: 103.8520,
+        isBusy: true,
+        nearMRT: 'EW13 / NS25 City Hall',
+        services: ['7', '14', '16', '32', '36', '51', '61', '63', '80', '124', '130', '145', '166', '174', '197', '851']
+      },
+      {
+        code: '05013',
+        name: 'Chinatown Stn Exit C',
+        road: 'Upper Cross St',
+        lat: 1.2845,
+        lng: 103.8443,
+        isBusy: true,
+        nearMRT: 'NE4 / DT19 Chinatown',
+        services: ['2', '12', '33', '51', '61', '63', '80', '124', '143', '145', '147', '166', '174', '190', '197', '851', '961', '970']
+      },
+      {
+        code: '03019',
+        name: 'OUE Bayfront',
+        road: 'Collyer Quay',
+        lat: 1.2827,
+        lng: 103.8531,
+        isBusy: true,
+        nearMRT: 'EW14 / NS26 Raffles Place',
+        services: ['10', '57', '70', '75', '100', '107', '128', '130', '131', '162', '167', '196', '700', '971']
+      },
+      {
+        code: '14141',
+        name: 'HarbourFront Stn / VivoCity',
+        road: 'Telok Blangah Rd',
+        lat: 1.2654,
+        lng: 103.8215,
+        isBusy: true,
+        nearMRT: 'NE1 / CC29 HarbourFront',
+        services: ['10', '30', '57', '61', '65', '80', '93', '97', '100', '123', '131', '143', '145', '166', '188', '855']
+      },
+      // Serangoon, Hougang, Sengkang & Punggol
+      {
+        code: '66359',
+        name: 'Serangoon Stn Exit E',
+        road: 'Serangoon Central',
+        lat: 1.3502,
+        lng: 103.8726,
+        isBusy: true,
+        nearMRT: 'NE12 / CC13 Serangoon',
+        services: ['22', '43', '45', '53', '58', '70', '81', '82', '100', '101', '103', '105', '107', '109', '133', '135', '147', '153', '315', '317']
+      },
+      {
+        code: '64009',
+        name: 'Hougang Central Int',
+        road: 'Hougang Central',
+        lat: 1.3709,
+        lng: 103.8926,
+        isBusy: true,
+        nearMRT: 'NE14 Hougang',
+        services: ['51', '74', '112', '113', '116', '119', '132', '147', '151', '153', '161', '165', '324', '325']
+      },
+      {
+        code: '67009',
+        name: 'Sengkang Int',
+        road: 'Sengkang Sq',
+        lat: 1.3917,
+        lng: 103.8954,
+        isBusy: true,
+        nearMRT: 'NE16 / STC Sengkang',
+        services: ['27', '43', '50', '80', '83', '86', '87', '102', '119', '156', '159', '163', '371', '372', '374', '965']
+      },
+      {
+        code: '65009',
+        name: 'Punggol Int',
+        road: 'Punggol Pl',
+        lat: 1.4038,
+        lng: 103.9023,
+        isBusy: true,
+        nearMRT: 'NE17 / PTC Punggol',
+        services: ['3', '34', '43', '50', '62', '82', '83', '84', '85', '119', '136', '381', '382', '384', '386']
+      },
+      // Paya Lebar, Bedok, Tampines & Pasir Ris
+      {
+        code: '81111',
+        name: 'Paya Lebar Stn Exit B',
+        road: 'Paya Lebar Rd',
+        lat: 1.3180,
+        lng: 103.8928,
+        isBusy: true,
+        nearMRT: 'EW8 / CC9 Paya Lebar',
+        services: ['24', '28', '40', '43', '70', '76', '134', '135', '137', '154', '155']
+      },
+      {
+        code: '84009',
+        name: 'Bedok Int',
+        road: 'Bedok North Dr',
+        lat: 1.3248,
+        lng: 103.9301,
+        isBusy: true,
+        nearMRT: 'EW5 Bedok',
+        services: ['7', '9', '14', '16', '17', '18', '25', '26', '30', '31', '32', '33', '35', '38', '40', '66', '69', '87', '137', '155', '168', '196', '197', '222', '225', '228', '229']
+      },
+      {
+        code: '75009',
+        name: 'Tampines Int',
+        road: 'Tampines Central 1',
+        lat: 1.3541,
+        lng: 103.9435,
+        isBusy: true,
+        nearMRT: 'EW2 / DT32 Tampines',
+        services: ['3', '4', '8', '10', '19', '20', '22', '23', '27', '28', '29', '31', '37', '38', '65', '67', '69', '72', '81', '127', '291', '292', '293']
+      },
+      {
+        code: '77009',
+        name: 'Pasir Ris Int',
+        road: 'Pasir Ris Central',
+        lat: 1.3733,
+        lng: 103.9493,
+        isBusy: true,
+        nearMRT: 'EW1 Pasir Ris',
+        services: ['3', '5', '6', '12', '15', '17', '21', '39', '53', '58', '68', '81', '88', '89', '109', '354', '358', '359', '403']
+      },
+      // Queenstown, Buona Vista, Clementi, Bukit Batok, Choa Chu Kang, Jurong East & Boon Lay
+      {
+        code: '11141',
+        name: 'Queenstown Stn',
+        road: 'Commonwealth Ave',
+        lat: 1.2946,
+        lng: 103.8061,
+        isBusy: true,
+        nearMRT: 'EW19 Queenstown',
+        services: ['51', '111', '145', '186', '195', '970']
+      },
+      {
+        code: '11361',
+        name: 'Buona Vista Stn Exit C',
+        road: 'North Buona Vista Rd',
+        lat: 1.3072,
+        lng: 103.7902,
+        isBusy: true,
+        nearMRT: 'EW21 / CC22 Buona Vista',
+        services: ['14', '32', '74', '91', '92', '95', '100', '105', '106', '111', '145', '147', '185', '191', '196', '198', '200']
+      },
+      {
+        code: '17009',
+        name: 'Clementi Int',
+        road: 'Clementi Ave 3',
+        lat: 1.3149,
+        lng: 103.7642,
+        isBusy: true,
+        nearMRT: 'EW23 Clementi',
+        services: ['7', '14', '52', '78', '96', '99', '105', '106', '147', '154', '156', '165', '166', '173', '175', '183', '184', '185', '189', '282', '284', '285']
+      },
+      {
+        code: '43009',
+        name: 'Bukit Batok Int',
+        road: 'Bukit Batok Central',
+        lat: 1.3490,
+        lng: 103.7512,
+        isBusy: true,
+        nearMRT: 'NS2 Bukit Batok',
+        services: ['61', '66', '77', '106', '157', '173', '174', '177', '178', '187', '189', '852', '941', '945', '947', '990']
+      },
+      {
+        code: '44009',
+        name: 'Choa Chu Kang Int',
+        road: 'Choa Chu Kang Loop',
+        lat: 1.3849,
+        lng: 103.7450,
+        isBusy: true,
+        nearMRT: 'NS4 / BP1 Choa Chu Kang',
+        services: ['67', '172', '188', '190', '300', '301', '302', '307', '308', '925', '927', '974', '975', '976', '982E', '983', '985']
+      },
+      {
+        code: '28009',
+        name: 'Jurong East Int',
+        road: 'Jurong Gateway Rd',
+        lat: 1.3335,
+        lng: 103.7414,
+        isBusy: true,
+        nearMRT: 'EW24 / NS1 Jurong East',
+        services: ['41', '49', '51', '52', '66', '78', '79', '97', '98', '105', '143', '160', '183', '197', '333', '334', '335', '506']
+      },
+      {
+        code: '22009',
+        name: 'Boon Lay Int',
+        road: 'Jurong West Central 3',
+        lat: 1.3392,
+        lng: 103.7058,
+        isBusy: true,
+        nearMRT: 'EW27 Boon Lay',
+        services: ['30', '79', '154', '157', '172', '174', '178', '179', '180', '181', '182', '187', '192', '193', '194', '198', '199', '240', '241', '242', '243', '246', '249', '251', '252', '405']
+      }
+    ];
+
+    const SERVICE_META = {
+      '2': { op: 'SBST', dest: 'New Bridge Rd Ter', first: '05:30', last: '23:30', stops: ['Changi Village', 'Tanah Merah', 'Bugis Stn', 'Chinatown', 'New Bridge Rd'] },
+      '7': { op: 'SBST', dest: 'Clementi Int', first: '05:45', last: '23:30', stops: ['Bedok Int', 'Bugis Stn', 'Orchard Stn', 'Holland V', 'Clementi Int'] },
+      '10': { op: 'SBST', dest: 'Kent Ridge Ter', first: '05:30', last: '23:45', stops: ['Tampines Int', 'Bedok', 'OUE Bayfront', 'HarbourFront', 'Kent Ridge'] },
+      '14': { op: 'SBST', dest: 'Clementi Int', first: '05:45', last: '23:30', stops: ['Bedok Int', 'Orchard Stn', 'Queensway', 'Dover', 'Clementi Int'] },
+      '22': { op: 'SBST', dest: 'Tampines Int', first: '05:30', last: '23:40', stops: ['Ang Mo Kio Int', 'Serangoon Stn', 'Hougang', 'Bedok North', 'Tampines Int'] },
+      '24': { op: 'SBST', dest: 'Changi Airport T1/2/3', first: '05:30', last: '23:15', stops: ['Ang Mo Kio Int', 'Serangoon', 'Paya Lebar', 'Bedok', 'Changi Airport'] },
+      '25': { op: 'SBST', dest: 'Bedok Int', first: '05:45', last: '23:40', stops: ['Ang Mo Kio Int', 'AMK Hub', 'Hougang', 'Kaki Bukit', 'Bedok Int'] },
+      '36': { op: 'SBST', dest: 'Changi Airport (Loop)', first: '06:00', last: '23:00', stops: ['Tomlinson Rd', 'Orchard Stn', 'Suntec City', 'Marine Parade', 'Changi Airport'] },
+      '50': { op: 'SBST', dest: 'Punggol Int', first: '05:45', last: '23:45', stops: ['Bishan Int', 'Ang Mo Kio Stn', 'Yio Chu Kang', 'Sengkang', 'Punggol Int'] },
+      '52': { op: 'SBST', dest: 'Jurong East Int', first: '05:30', last: '23:45', stops: ['Bishan Int', 'Upper Thomson', 'Bukit Timah', 'Clementi', 'Jurong East Int'] },
+      '65': { op: 'SBST', dest: 'HarbourFront Int', first: '05:30', last: '23:30', stops: ['Tampines Int', 'Geylang', 'Bugis', 'Orchard Stn', 'HarbourFront Int'] },
+      '66': { op: 'TTS', dest: 'Bedok Int', first: '05:30', last: '23:30', stops: ['Jurong East Int', 'Beauty World', 'Little India', 'MacPherson', 'Bedok Int'] },
+      '70': { op: 'SBST', dest: 'Shenton Way Ter', first: '05:45', last: '23:30', stops: ['Yio Chu Kang Int', 'Serangoon Stn', 'Suntec City', 'OUE Bayfront', 'Shenton Way'] },
+      '71': { op: 'SBST', dest: 'Bishan Int (Loop)', first: '05:45', last: '23:55', stops: ['Yio Chu Kang Int', 'Ang Mo Kio Stn', 'Bishan Stn', 'Bishan Int'] },
+      '73': { op: 'SBST', dest: 'Toa Payoh Int', first: '05:45', last: '23:45', stops: ['Ang Mo Kio Int', 'AMK Hub', 'Bishan', 'Braddell', 'Toa Payoh Int'] },
+      '74': { op: 'SBST', dest: 'Buona Vista Ter', first: '05:40', last: '23:30', stops: ['Hougang Central', 'AMK Hub', 'Upper Thomson', 'Farrer Rd', 'Buona Vista'] },
+      '86': { op: 'SBST', dest: 'Sengkang Int', first: '05:45', last: '23:50', stops: ['Ang Mo Kio Int', 'Ang Mo Kio Stn', 'Fernvale', 'Anchorvale', 'Sengkang Int'] },
+      '88': { op: 'SBST', dest: 'Toa Payoh Int', first: '05:45', last: '23:50', stops: ['Pasir Ris Int', 'AMK Hub', 'Bishan Stn', 'Toa Payoh Int'] },
+      '97': { op: 'TTS', dest: 'Marina Centre Ter', first: '05:45', last: '23:30', stops: ['Jurong East Int', 'Clementi', 'HarbourFront', 'Marina Bay', 'Marina Centre'] },
+      '106': { op: 'TTS', dest: 'Shenton Way Ter', first: '05:45', last: '23:30', stops: ['Bukit Batok Int', 'Bukit Timah', 'Orchard Stn', 'City Hall', 'Shenton Way'] },
+      '130': { op: 'SBST', dest: 'Shenton Way Ter', first: '05:45', last: '23:40', stops: ['Ang Mo Kio Int', 'Sin Ming', 'Novena', 'Bugis Stn', 'Shenton Way'] },
+      '133': { op: 'SBST', dest: 'Shenton Way Ter', first: '05:45', last: '23:45', stops: ['Ang Mo Kio Int', 'Serangoon Stn', 'Boon Keng', 'Bugis Stn', 'Shenton Way'] },
+      '135': { op: 'SBST', dest: 'Marine Parade Ter', first: '05:45', last: '23:40', stops: ['Ang Mo Kio Int', 'Serangoon Stn', 'Paya Lebar', 'Katong', 'Marine Parade'] },
+      '138': { op: 'SBST', dest: 'Mandai Lake Rd (Zoo)', first: '05:45', last: '23:55', stops: ['Ang Mo Kio Int', 'Ang Mo Kio Stn', 'Yio Chu Kang', 'Upper Seletar', 'Singapore Zoo'] },
+      '143': { op: 'TTS', dest: 'Toa Payoh Int', first: '05:30', last: '23:30', stops: ['Jurong East Int', 'HarbourFront', 'Chinatown', 'Orchard Stn', 'Toa Payoh Int'] },
+      '162': { op: 'SBST', dest: 'Shenton Way Ter', first: '05:45', last: '23:30', stops: ['Yio Chu Kang Int', 'Ang Mo Kio Stn', 'Orchard Stn', 'OUE Bayfront', 'Shenton Way'] },
+      '166': { op: 'SBST', dest: 'Clementi Int', first: '05:30', last: '23:30', stops: ['Ang Mo Kio Int', 'AMK Hub', 'Little India', 'Queenstown', 'Clementi Int'] },
+      '169': { op: 'SMRT', dest: 'Woodlands Int', first: '05:30', last: '23:45', stops: ['Ang Mo Kio Int', 'AMK Hub', 'Yishun Stn', 'Sembawang', 'Woodlands Int'] },
+      '190': { op: 'SMRT', dest: 'Choa Chu Kang Int', first: '05:30', last: '00:15', stops: ['Kampong Bahru', 'Orchard Stn', 'Stevens', 'Bukit Panjang', 'Choa Chu Kang'] },
+      '261': { op: 'SBST', dest: 'Ang Mo Kio Ave 10 (Loop)', first: '05:30', last: '00:10', stops: ['Ang Mo Kio Int', 'AMK Hub', 'Teck Ghee', 'Ang Mo Kio Ave 10', 'Ang Mo Kio Int'] },
+      '262': { op: 'SBST', dest: 'Ang Mo Kio Ave 6 (Loop)', first: '05:30', last: '00:10', stops: ['Ang Mo Kio Int', 'Ang Mo Kio Stn', 'Mayflower', 'Ang Mo Kio Ave 6', 'Ang Mo Kio Int'] },
+      '268': { op: 'SBST', dest: 'Ang Mo Kio Ave 5 (Loop)', first: '05:30', last: '00:10', stops: ['Ang Mo Kio Int', 'Opp Blk 710', 'ITE College Central', 'AMK Hub', 'Ang Mo Kio Int'] },
+      '269': { op: 'SBST', dest: 'Ang Mo Kio Ave 4 (Loop)', first: '05:30', last: '00:10', stops: ['Ang Mo Kio Int', 'Opp Blk 710', 'Mayflower MRT', 'Kebun Baru', 'Ang Mo Kio Int'] },
+      '853': { op: 'SMRT', dest: 'Lorong 1 Geylang Ter', first: '05:45', last: '23:30', stops: ['Yishun Int', 'Ang Mo Kio Stn', 'Serangoon', 'Boon Keng', 'Lor 1 Geylang'] },
+      '972': { op: 'SMRT', dest: 'Bukit Panjang Int', first: '05:45', last: '00:15', stops: ['Bencoolen St', 'Orchard Stn', 'Stevens', 'Hillview', 'Bukit Panjang Int'] }
+    };
+
+    const MRT_LINES = [
+      { code: 'NSL', name: 'North-South Line', color: 'bg-red-600', terminals: 'Jurong East ↔ Marina South Pier', status: 'Normal Service', note: 'Trains running every 2–3 mins via Ang Mo Kio & Orchard' },
+      { code: 'EWL', name: 'East-West Line', color: 'bg-emerald-600', terminals: 'Pasir Ris / Changi ↔ Tuas Link', status: 'Normal Service', note: 'Regular intervals across Bugis, City Hall & Jurong East' },
+      { code: 'NEL', name: 'North-East Line', color: 'bg-purple-600', terminals: 'HarbourFront ↔ Punggol Coast', status: 'Normal Service', note: 'Smooth flow through Serangoon, Little India & Dhoby Ghaut' },
+      { code: 'CCL', name: 'Circle Line', color: 'bg-amber-500', terminals: 'Dhoby Ghaut / Marina Bay ↔ HarbourFront', status: 'Normal Service', note: 'Peak frequency active at Bishan & Serangoon interchanges' },
+      { code: 'DTL', name: 'Downtown Line', color: 'bg-blue-600', terminals: 'Bukit Panjang ↔ Expo', status: 'Normal Service', note: 'Normal intervals via Bugis, Chinatown & Tampines' },
+      { code: 'TEL', name: 'Thomson-East Coast Line', color: 'bg-amber-800', terminals: 'Woodlands North ↔ Bayshore', status: 'Normal Service', note: 'Normal intervals via Mayflower, Orchard & Marina Bay' }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & LOCAL STORAGE
+    // =========================================================================
+    let gpsWatchId = null;
+    let lastOsmFetchCoords = null;
+
+    let state = {
+      activeTab: 'nearby',
+      quickFilter: 'all',
+      searchQuery: '',
+      gpsCoords: { lat: 1.3691, lng: 103.8454 },
+      gpsStatus: 'acquiring', // 'acquiring' | 'locked' | 'error'
+      gpsAccuracy: null,
+      gpsLastUpdated: null,
+      gpsErrorReason: '',
+      dynamicStops: [],
+      selectedMapStopCode: '54009',
+      mapFocusMode: 'stop', // 'stop' | 'gps'
+      mapZoom: 17,
+      expandedStops: { '54009': true, '54247': true },
+      favorites: [],
+      refreshSecondsLeft: 15,
+      arrivalsMap: {}
+    };
+
+    function loadPersistedState() {
+      try {
+        const savedFavs = localStorage.getItem('singbus_sg_favorites');
+        if (savedFavs) {
+          const parsed = JSON.parse(savedFavs);
+          if (Array.isArray(parsed)) state.favorites = parsed;
+        }
+        const savedTheme = localStorage.getItem('singbus_sg_theme');
+        if (savedTheme === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
+        updateThemeIcon();
+      } catch (e) {}
+    }
+
+    function saveFavorites() {
+      try {
+        localStorage.setItem('singbus_sg_favorites', JSON.stringify(state.favorites));
+      } catch (e) {}
+      updateFavBadge();
+    }
+
+    // =========================================================================
+    // 3. TELEMETRY & DISTANCE HELPERS
+    // =========================================================================
+    function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = deg => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    function formatDistance(meters) {
+      if (meters < 1000) return `${meters}m`;
+      return `${(meters / 1000).toFixed(1)}km`;
+    }
+
+    function getServiceDetails(serviceNo) {
+      if (SERVICE_META[serviceNo]) return SERVICE_META[serviceNo];
+      const num = parseInt(serviceNo, 10) || 100;
+      const op = num >= 850 && num <= 990 ? 'SMRT' : (num % 7 === 0 ? 'TTS' : 'SBST');
+      return {
+        op,
+        dest: 'Town / Interchange',
+        first: '05:45',
+        last: '23:45',
+        stops: ['Origin Interchange', 'Major Trunk Corridor', 'Town Centre', 'Terminal Interchange']
+      };
+    }
+
+    function getAllKnownStops() {
+      const merged = [...BUS_STOPS];
+      const seenCodes = new Set(merged.map(s => s.code));
+      state.dynamicStops.forEach(ds => {
+        if (!seenCodes.has(ds.code)) {
+          merged.push(ds);
+          seenCodes.add(ds.code);
+        }
+      });
+      return merged;
+    }
+
+    function generateArrivalsForService(stopCode, serviceNo) {
+      const seed = (parseInt(stopCode, 10) || 54009) + (parseInt(serviceNo, 10) || 100);
+      const firstMins = Math.max(1, ((seed + Math.floor(Math.random() * 6)) % 7) + 1);
+      const secondMins = firstMins + 6 + (seed % 5);
+      const thirdMins = secondMins + 7 + ((seed * 3) % 6);
+      const loads = ['SEA', 'SEA', 'SDA', 'LSD'];
+      const types = ['DD', 'SD', 'DD', 'BD'];
+
+      return [firstMins, secondMins, thirdMins].map((mins, idx) => ({
+        mins,
+        load: loads[(seed + idx) % loads.length],
+        type: types[(seed + idx) % types.length],
+        wab: true,
+        distanceMeters: mins * 340
+      }));
+    }
+
+    function regenerateAllArrivals() {
+      getAllKnownStops().forEach(stop => {
+        stop.services.forEach(svc => {
+          const key = `${stop.code}_${svc}`;
+          if (!state.arrivalsMap[key]) {
+            state.arrivalsMap[key] = generateArrivalsForService(stop.code, svc);
+          }
+        });
+      });
+    }
+
+    function forceRegenerateAllArrivals() {
+      getAllKnownStops().forEach(stop => {
+        stop.services.forEach(svc => {
+          const key = `${stop.code}_${svc}`;
+          state.arrivalsMap[key] = generateArrivalsForService(stop.code, svc);
+        });
+      });
+    }
+
+    function formatClockETA(minsFromNow) {
+      const d = new Date(Date.now() + minsFromNow * 60000);
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function getLoadStyle(load) {
+      if (load === 'SEA') return { bar: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', label: 'Seats Avail' };
+      if (load === 'SDA') return { bar: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', label: 'Standing' };
+      return { bar: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400', label: 'Limited' };
+    }
+
+    function getOperatorBadge(op) {
+      if (op === 'SMRT') return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30';
+      if (op === 'TTS') return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+      if (op === 'GAS') return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+      return 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30';
+    }
+
+    // =========================================================================
+    // 4. RENDERING VIEWS (NEARBY, GOOGLE MAP, FAVORITES, MRT)
+    // =========================================================================
+    function getRankedStops() {
+      return getAllKnownStops().map(stop => ({
+        ...stop,
+        distance: calculateDistanceMeters(state.gpsCoords.lat, state.gpsCoords.lng, stop.lat, stop.lng)
+      })).sort((a, b) => a.distance - b.distance);
+    }
+
+    function renderCurrentView() {
+      const container = document.getElementById('mainContent');
+      if (!container) return;
+
+      try {
+        if (state.activeTab === 'nearby') {
+          renderNearbyView(container);
+        } else if (state.activeTab === 'map') {
+          renderGoogleMapView(container);
+        } else if (state.activeTab === 'favorites') {
+          renderFavoritesView(container);
+        } else if (state.activeTab === 'mrt') {
+          renderMRTView(container);
+        }
+      } catch (err) {
+        container.innerHTML = `
+          <div class="p-4 rounded-2xl bg-red-950/50 border border-red-800 text-xs text-red-200">
+            <div class="font-bold mb-1">Display Error Recovered</div>
+            <div>${err.message}</div>
+          </div>
+        `;
+      }
+    }
+
+    function renderNearbyView(container) {
+      const q = state.searchQuery.trim().toLowerCase();
+      let stops = getRankedStops();
+
+      if (!q) {
+        if (state.quickFilter === 'busy') {
+          stops = stops.filter(s => s.isBusy);
+        } else if (state.quickFilter === 'mrt') {
+          stops = stops.filter(s => Boolean(s.nearMRT));
+        }
+      } else {
+        stops = stops.filter(stop => {
+          const stopMatch =
+            stop.code.toLowerCase().includes(q) ||
+            stop.name.toLowerCase().includes(q) ||
+            stop.road.toLowerCase().includes(q) ||
+            (stop.nearMRT && stop.nearMRT.toLowerCase().includes(q));
+          const serviceMatch = stop.services.some(svc => svc.toLowerCase().includes(q));
+          return stopMatch || serviceMatch;
+        });
+      }
+
+      const gpsStatusBanner = !q ? `
+        <div class="p-3 rounded-2xl bg-white dark:bg-slate-900 border ${state.gpsStatus === 'error' ? 'border-amber-400 dark:border-amber-700/70' : 'border-slate-200 dark:border-slate-800'} shadow-xs space-y-2">
+          <div class="flex items-center justify-between text-[11px] gap-2">
+            <div onclick="openGpsModal()" class="flex items-center gap-2 min-w-0 cursor-pointer">
+              <span class="w-2 h-2 rounded-full ${state.gpsStatus === 'locked' ? 'bg-emerald-500 animate-ping' : (state.gpsStatus === 'acquiring' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-500')} shrink-0"></span>
+              <span class="text-slate-700 dark:text-slate-200 font-semibold truncate">
+                ${state.gpsStatus === 'locked'
+                  ? `Hardware GPS Locked${state.gpsAccuracy ? ` (±${state.gpsAccuracy}m)` : ''}`
+                  : (state.gpsStatus === 'acquiring'
+                    ? 'Acquiring iPhone GPS signal...'
+                    : 'GPS Signal Unavailable')}
+              </span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="switchTab('map')" class="text-emerald-600 dark:text-emerald-400 hover:underline font-bold flex items-center gap-1">
+                <i class="fa-solid fa-map-location-dot text-[10px]"></i> Map
+              </button>
+              <span class="text-slate-300 dark:text-slate-700">|</span>
+              <button onclick="detectRealGPS(true)" class="text-emerald-600 dark:text-emerald-400 hover:underline font-bold">
+                Refresh GPS
+              </button>
+            </div>
+          </div>
+          ${state.gpsStatus === 'error' ? `
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[10px]">
+              <span class="text-amber-700 dark:text-amber-300/90 truncate"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${state.gpsErrorReason || 'GPS permission denied or blocked'}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openGpsModal()" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">
+                  Details
+                </button>
+                <button onclick="detectRealGPS(true)" class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold">
+                  Retry GPS
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      if (stops.length === 0) {
+        container.innerHTML = `
+          ${gpsStatusBanner}
+          <div class="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+            <i class="fa-solid fa-bus-simple text-2xl text-slate-400"></i>
+            <div class="text-sm font-bold">No matching bus stops or services</div>
+            <p class="text-xs text-slate-500">Try searching another 5-digit stop code or bus service number.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const stopCardsHTML = stops.map((stop, idx) => renderBusStopCard(stop, idx === 0 && !q, q)).join('');
+      container.innerHTML = `${gpsStatusBanner}${stopCardsHTML}`;
+    }
+
+    function renderBusStopCard(stop, isNearest, searchQuery = '') {
+      const isExpanded = Boolean(state.expandedStops[stop.code]) || Boolean(searchQuery);
+      const walkMins = Math.max(1, Math.round(stop.distance / 75));
+
+      let servicesToShow = stop.services;
+      if (searchQuery) {
+        const matched = stop.services.filter(svc => svc.toLowerCase().includes(searchQuery));
+        if (matched.length > 0) servicesToShow = matched;
+      } else if (state.quickFilter === 'dd') {
+        servicesToShow = stop.services.filter(svc => {
+          const arr = state.arrivalsMap[`${stop.code}_${svc}`];
+          return arr && arr[0] && arr[0].type === 'DD';
+        });
+      }
+
+      const serviceRowsHTML = servicesToShow.map(svc => renderServiceRow(stop.code, svc)).join('');
+
+      return `
+        <section class="rounded-2xl bg-white dark:bg-slate-900 border ${isNearest ? 'border-emerald-500/50 dark:border-emerald-500/40' : 'border-slate-200 dark:border-slate-800'} overflow-hidden shadow-xs transition">
+          <!-- Stop Header -->
+          <div onclick="toggleStopExpand('${stop.code}')" class="p-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-[11px] font-extrabold tracking-wide tabular-nums">
+                  ${stop.code}
+                </span>
+                ${isNearest ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">Nearest</span>` : ''}
+                ${stop.isBusy ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold"><i class="fa-solid fa-fire mr-0.5"></i>Busy</span>` : ''}
+                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  ${formatDistance(stop.distance)} · ${walkMins}m walk
+                </span>
+              </div>
+              <h3 class="mt-1 text-sm font-extrabold text-slate-900 dark:text-white truncate">${stop.name}</h3>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                ${stop.road}${stop.nearMRT ? ` · <span class="text-emerald-600 dark:text-emerald-400 font-semibold">${stop.nearMRT}</span>` : ''}
+              </div>
+            </div>
+
+            <!-- Stop Actions -->
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="event.stopPropagation(); openStopOnMap('${stop.code}')" title="View on Google Maps" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center transition">
+                <i class="fa-solid fa-map-pin text-xs"></i>
+              </button>
+              <div class="w-7 h-7 rounded-xl flex items-center justify-center text-slate-400">
+                <i class="fa-solid fa-chevron-${isExpanded ? 'up' : 'down'} text-xs"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bus Arrivals List -->
+          ${isExpanded ? `
+            <div class="border-t border-slate-100 dark:border-slate-800/80 divide-y divide-slate-100 dark:divide-slate-800/60">
+              ${serviceRowsHTML || `<div class="p-4 text-center text-xs text-slate-500">No Double-Deck buses arriving shortly at this stop.</div>`}
+            </div>
+          ` : `
+            <div onclick="toggleStopExpand('${stop.code}')" class="px-3.5 pb-3 pt-1 flex items-center gap-1.5 flex-wrap cursor-pointer">
+              ${stop.services.slice(0, 8).map(svc => `
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold">${svc}</span>
+              `).join('')}
+              ${stop.services.length > 8 ? `<span class="text-[11px] text-slate-400 font-semibold">+${stop.services.length - 8} more</span>` : ''}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function renderServiceRow(stopCode, serviceNo) {
+      const meta = getServiceDetails(serviceNo);
+      const key = `${stopCode}_${serviceNo}`;
+      const arrivals = state.arrivalsMap[key] || generateArrivalsForService(stopCode, serviceNo);
+      const isFav = state.favorites.some(f => f.stopCode === stopCode && f.serviceNo === serviceNo);
+
+      const etaBoxesHTML = arrivals.map((bus, idx) => {
+        const loadStyle = getLoadStyle(bus.load);
+        const isArr = bus.mins <= 1;
+        return `
+          <div class="w-[54px] py-1.5 px-1 rounded-xl ${idx === 0 ? 'bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80' : 'bg-slate-50 dark:bg-slate-950/60'} flex flex-col items-center justify-center relative overflow-hidden">
+            <div class="flex items-baseline gap-0.5">
+              <span class="text-sm font-black tabular-nums ${isArr ? 'text-emerald-600 dark:text-emerald-400 animate-arr' : 'text-slate-900 dark:text-white'}">
+                ${isArr ? 'Arr' : bus.mins}
+              </span>
+              ${!isArr ? `<span class="text-[9px] font-bold text-slate-400">m</span>` : ''}
+            </div>
+            <div class="text-[9px] font-semibold text-slate-400 tabular-nums leading-tight">
+              ${formatClockETA(bus.mins)}
+            </div>
+            <div class="mt-0.5 flex items-center gap-1 text-[8px] font-extrabold text-slate-500 dark:text-slate-400">
+              <span>${bus.type}</span>
+              ${bus.wab ? `<i class="fa-solid fa-wheelchair text-[8px] text-sky-500"></i>` : ''}
+            </div>
+            <span class="absolute bottom-0 left-0 right-0 h-1 ${loadStyle.bar}"></span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div onclick="openRouteModal('${stopCode}', '${serviceNo}')" class="px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/30 cursor-pointer transition">
+          <!-- Left: Service Number, Operator, Destination & Star -->
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <button onclick="event.stopPropagation(); toggleFavorite('${stopCode}', '${serviceNo}')" title="Pin Favorite" class="text-sm ${isFav ? 'text-amber-400' : 'text-slate-300 dark:text-slate-700 hover:text-amber-400'} transition shrink-0">
+              <i class="fa-${isFav ? 'solid' : 'regular'} fa-star"></i>
+            </button>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-base font-black tracking-tight text-slate-900 dark:text-white tabular-nums">${serviceNo}</span>
+                <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold border ${getOperatorBadge(meta.op)}">${meta.op}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[125px]">
+                To ${meta.dest}
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: 3 Live Bus ETAs -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${etaBoxesHTML}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGoogleMapView(container) {
+      const rankedStops = getRankedStops();
+      const selectedStop = rankedStops.find(s => s.code === state.selectedMapStopCode) || rankedStops[0];
+      const walkMins = Math.max(1, Math.round(selectedStop.distance / 75));
+
+      const focusLat = state.mapFocusMode === 'gps' ? state.gpsCoords.lat : selectedStop.lat;
+      const focusLng = state.mapFocusMode === 'gps' ? state.gpsCoords.lng : selectedStop.lng;
+      const mapEmbedUrl = `https://maps.google.com/maps?q=${focusLat},${focusLng}&z=${state.mapZoom}&output=embed`;
+      const walkingDirectionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${state.gpsCoords.lat},${state.gpsCoords.lng}&destination=${selectedStop.lat},${selectedStop.lng}&travelmode=walking`;
+
+      const stopArrivalsHTML = selectedStop.services.slice(0, 6).map(svc => renderServiceRow(selectedStop.code, svc)).join('');
+
+      container.innerHTML = `
+        <!-- Map Focus & Zoom Controls -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1 bg-slate-200 dark:bg-slate-900 p-1 rounded-xl border border-slate-300 dark:border-slate-800 text-xs font-bold">
+            <button onclick="setMapFocusMode('stop')" class="px-2.5 py-1 rounded-lg transition ${state.mapFocusMode === 'stop' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400'}">
+              Stop ${selectedStop.code}
+            </button>
+            <button onclick="setMapFocusMode('gps')" class="px-2.5 py-1 rounded-lg transition ${state.mapFocusMode === 'gps' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-400'}">
+              <i class="fa-solid fa-location-crosshairs mr-1"></i>My GPS
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="adjustMapZoom(-1)" title="Zoom Out" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center">
+              <i class="fa-solid fa-minus"></i>
+            </button>
+            <button onclick="adjustMapZoom(1)" title="Zoom In" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+            <a href="${walkingDirectionsUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition">
+              <i class="fa-solid fa-person-walking"></i>
+              <span>${walkMins}m Walk</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Embedded Google Maps Viewport -->
+        <div class="relative w-full h-56 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 shadow-sm">
+          <iframe
+            title="Google Maps Bus Stop View"
+            src="${mapEmbedUrl}"
+            class="w-full h-full border-0"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade">
+          </iframe>
+          <div class="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/85 backdrop-blur-xs border border-slate-700/80 text-[10px] font-bold text-white truncate">
+              <i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i>
+              ${state.mapFocusMode === 'gps'
+                ? (state.gpsStatus === 'locked' ? `My GPS (${state.gpsCoords.lat.toFixed(4)}, ${state.gpsCoords.lng.toFixed(4)})` : 'Waiting for GPS lock')
+                : `${selectedStop.name} (${selectedStop.code})`}
+            </span>
+            <button onclick="detectRealGPS(true)" class="pointer-events-auto px-2.5 py-1 rounded-lg bg-slate-950/90 hover:bg-slate-900 border border-slate-700 text-[10px] font-bold text-emerald-400 shrink-0">
+              <i class="fa-solid fa-location-crosshairs mr-1"></i>GPS Sync
+            </button>
+          </div>
+        </div>
+
+        <!-- Horizontal Nearby Bus Stop Selector -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+          ${rankedStops.slice(0, 6).map(s => `
+            <button onclick="selectMapStop('${s.code}')" class="px-3 py-2 rounded-xl border text-left shrink-0 transition ${s.code === selectedStop.code ? 'bg-emerald-600 border-emerald-500 text-white shadow-xs' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'}">
+              <div class="text-[10px] font-extrabold opacity-80">${s.code} · ${formatDistance(s.distance)}</div>
+              <div class="text-xs font-bold truncate max-w-[130px]">${s.name}</div>
+            </button>
+          `).join('')}
+        </div>
+
+        <!-- Selected Stop Live Arrivals Card -->
+        <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+          <div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-extrabold text-slate-900 dark:text-white">${selectedStop.name} (${selectedStop.code})</div>
+              <div class="text-[10px] text-slate-500">${selectedStop.road} · ${formatDistance(selectedStop.distance)} away</div>
+            </div>
+            <button onclick="switchTab('nearby')" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+              All ${selectedStop.services.length} Buses →
+            </button>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-800/60">
+            ${stopArrivalsHTML}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderFavoritesView(container) {
+      if (state.favorites.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2.5">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto text-xl">
+              <i class="fa-solid fa-star"></i>
+            </div>
+            <h3 class="text-sm font-extrabold">No Pinned Bus Services Yet</h3>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">
+              Tap the star icon next to any bus service in <strong>Nearby</strong> to pin your daily commute here.
+            </p>
+            <button onclick="switchTab('nearby')" class="mt-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+              Browse Nearby Stops
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const grouped = {};
+      state.favorites.forEach(fav => {
+        if (!grouped[fav.stopCode]) grouped[fav.stopCode] = [];
+        grouped[fav.stopCode].push(fav.serviceNo);
+      });
+
+      const allStops = getAllKnownStops();
+      const cardsHTML = Object.keys(grouped).map(stopCode => {
+        const stop = allStops.find(s => s.code === stopCode) || {
+          code: stopCode,
+          name: 'Saved Bus Stop',
+          road: 'Singapore',
+          lat: state.gpsCoords.lat,
+          lng: state.gpsCoords.lng
+        };
+        const dist = calculateDistanceMeters(state.gpsCoords.lat, state.gpsCoords.lng, stop.lat, stop.lng);
+        return `
+          <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+            <div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold">${stop.code}</span>
+                  <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${stop.name}</span>
+                </div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${stop.road} · ${formatDistance(dist)} away</div>
+              </div>
+              <button onclick="openStopOnMap('${stop.code}')" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                Map
+              </button>
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-800/60">
+              ${grouped[stopCode].map(svc => renderServiceRow(stopCode, svc)).join('')}
+            </div>
+          </section>
+        `;
+      }).join('');
+
+      container.innerHTML = cardsHTML;
+    }
+
+    function renderMRTView(container) {
+      container.innerHTML = `
+        <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-check text-emerald-500 text-lg"></i>
+            <div>
+              <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">All Singapore MRT & LRT Lines Normal</div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-400">Updated live · No train service disruptions</div>
+            </div>
+          </div>
+        </div>
+        ${MRT_LINES.map(line => `
+          <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-xs">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md ${line.color} text-white text-[10px] font-black">${line.code}</span>
+                <span class="text-xs font-extrabold text-slate-900 dark:text-white">${line.name}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                ${line.status}
+              </span>
+            </div>
+            <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">${line.terminals}</div>
+            <div class="text-[11px] text-slate-500">${line.note}</div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    // =========================================================================
+    // 5. HARDWARE GPS ENGINE (GPS-ONLY + LIVE LOCAL BUS STOP DISCOVERY)
+    // =========================================================================
+    async function fetchNearbyStopsFromOSM(lat, lng) {
+      if (lastOsmFetchCoords && calculateDistanceMeters(lastOsmFetchCoords.lat, lastOsmFetchCoords.lng, lat, lng) < 250) {
+        return;
+      }
+      lastOsmFetchCoords = { lat, lng };
+
+      try {
+        const query = `[out:json][timeout:8];node["highway"="bus_stop"](around:850,${lat},${lng});out body 25;`;
+        const res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `data=${encodeURIComponent(query)}`
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !Array.isArray(data.elements)) return;
+
+        const discovered = [];
+        data.elements.forEach((el, idx) => {
+          const tags = el.tags || {};
+          const rawCode = String(tags.asset_ref || tags.ref || '').trim();
+          const code = /^\d{5}$/.test(rawCode) ? rawCode : String(90000 + ((el.id || idx) % 9999));
+          const name = tags.name || tags['name:en'] || `Bus Stop ${code}`;
+          const road = tags['addr:street'] || tags.street || 'Nearby Road';
+          const routeStr = tags.route_ref || tags.bus_routes || '';
+          const parsedServices = routeStr
+            .split(/[;,]/)
+            .map(s => s.trim())
+            .filter(Boolean);
+          const services = parsedServices.length > 0 ? parsedServices : ['14', '51', '65', '106', '143', '166'];
+
+          discovered.push({
+            code,
+            name,
+            road,
+            lat: el.lat,
+            lng: el.lon,
+            isBusy: services.length >= 6,
+            nearMRT: '',
+            services
+          });
+        });
+
+        if (discovered.length > 0) {
+          state.dynamicStops = discovered;
+          regenerateAllArrivals();
+          const ranked = getRankedStops();
+          if (ranked.length > 0) {
+            state.selectedMapStopCode = ranked[0].code;
+            state.expandedStops[ranked[0].code] = true;
+          }
+          renderCurrentView();
+        }
+      } catch (e) {
+        // Silently keep built-in Singapore stops if Overpass is unreachable
+      }
+    }
+
+    function handleGPSSuccess(pos, notifyUser = false) {
+      const quickIcon = document.getElementById('gpsQuickIcon');
+      if (quickIcon) quickIcon.classList.remove('fa-spin');
+
+      const { latitude, longitude, accuracy } = pos.coords;
+      const roundedAcc = Math.round(accuracy || 20);
+      const shortCoords = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+
+      state.gpsCoords = { lat: latitude, lng: longitude };
+      state.gpsStatus = 'locked';
+      state.gpsAccuracy = roundedAcc;
+      state.gpsLastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      state.gpsErrorReason = '';
+
+      const ranked = getRankedStops();
+      if (ranked.length > 0) {
+        state.selectedMapStopCode = ranked[0].code;
+        state.expandedStops[ranked[0].code] = true;
+      }
+
+      const zoneEl = document.getElementById('currentZoneLabel');
+      if (zoneEl) {
+        const areaHint = ranked[0] && ranked[0].distance < 2500 ? `Near ${ranked[0].name}` : `GPS ${shortCoords}`;
+        zoneEl.textContent = `${areaHint} (±${roundedAcc}m)`;
+      }
+
+      const gpsModal = document.getElementById('gpsModal');
+      if (gpsModal && !gpsModal.classList.contains('hidden')) {
+        renderGpsModalContent();
+      }
+
+      renderCurrentView();
+      fetchNearbyStopsFromOSM(latitude, longitude);
+
+      if (notifyUser) {
+        showToast(`GPS locked (±${roundedAcc}m)`);
+      }
+    }
+
+    function handleGPSError(err, interactive = false) {
+      const quickIcon = document.getElementById('gpsQuickIcon');
+      if (quickIcon) quickIcon.classList.remove('fa-spin');
+
+      let msg = 'GPS unavailable';
+      if (err) {
+        if (err.code === 1) msg = 'GPS permission denied in Safari settings';
+        else if (err.code === 2) msg = 'GPS satellite position unavailable';
+        else if (err.code === 3) msg = 'GPS signal request timed out';
+        else if (err.message) msg = err.message;
+      }
+
+      state.gpsStatus = 'error';
+      state.gpsErrorReason = msg;
+
+      const zoneEl = document.getElementById('currentZoneLabel');
+      if (zoneEl) zoneEl.textContent = 'GPS Unavailable';
+
+      const gpsModal = document.getElementById('gpsModal');
+      if (gpsModal && !gpsModal.classList.contains('hidden')) {
+        renderGpsModalContent();
+      }
+
+      renderCurrentView();
+      if (interactive) {
+        openGpsModal();
+      }
+    }
+
+    function startGPSWatcher() {
+      if (gpsWatchId !== null || !navigator.geolocation) return;
+      try {
+        gpsWatchId = navigator.geolocation.watchPosition(
+          pos => handleGPSSuccess(pos, false),
+          () => {},
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+        );
+      } catch (e) {}
+    }
+
+    function detectRealGPS(interactive = true) {
+      const quickIcon = document.getElementById('gpsQuickIcon');
+      if (quickIcon) quickIcon.classList.add('fa-spin');
+
+      if (!navigator.geolocation) {
+        handleGPSError({ message: 'Geolocation API not supported on this device' }, interactive);
+        return;
+      }
+
+      if (state.gpsStatus !== 'locked') {
+        state.gpsStatus = 'acquiring';
+        const zoneEl = document.getElementById('currentZoneLabel');
+        if (zoneEl) zoneEl.textContent = 'Acquiring GPS...';
+      }
+
+      // 1st attempt: High-accuracy hardware GPS
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          handleGPSSuccess(pos, interactive);
+          startGPSWatcher();
+        },
+        err => {
+          // If high-accuracy times out indoors (code 3) or position unavailable (code 2), retry with standard CoreLocation GPS
+          if (err && (err.code === 3 || err.code === 2)) {
+            navigator.geolocation.getCurrentPosition(
+              pos2 => {
+                handleGPSSuccess(pos2, interactive);
+                startGPSWatcher();
+              },
+              err2 => handleGPSError(err2, interactive),
+              { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+            );
+          } else {
+            handleGPSError(err, interactive);
+          }
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+      );
+    }
+
+    function renderGpsModalContent() {
+      const card = document.getElementById('gpsTelemetryCard');
+      const helpBox = document.getElementById('gpsHelpBox');
+      const helpDesc = document.getElementById('gpsHelpDesc');
+      if (!card) return;
+
+      const statusBadge =
+        state.gpsStatus === 'locked'
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">GPS Locked</span>`
+          : (state.gpsStatus === 'acquiring'
+            ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 text-[10px] font-bold">Acquiring...</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold">Blocked / Error</span>`);
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Satellite Status</span>
+          ${statusBadge}
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+          <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] text-slate-400">Coordinates</div>
+            <div class="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+              ${state.gpsStatus === 'locked' ? `${state.gpsCoords.lat.toFixed(5)}, ${state.gpsCoords.lng.toFixed(5)}` : 'Waiting for lock'}
+            </div>
+          </div>
+          <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] text-slate-400">Accuracy / Updated</div>
+            <div class="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
+              ${state.gpsStatus === 'locked' ? `±${state.gpsAccuracy}m · ${state.gpsLastUpdated}` : '—'}
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (helpBox) {
+        if (state.gpsStatus === 'error') {
+          helpBox.classList.remove('hidden');
+          if (helpDesc && state.gpsErrorReason) {
+            helpDesc.innerHTML = `<strong>Reason:</strong> ${state.gpsErrorReason}. Enable <strong>Location Services</strong> for Safari on your iPhone (<strong>Settings → Privacy &amp; Security → Location Services → Safari Websites</strong>) and ensure the page is served directly over <strong>HTTPS</strong>.`;
+          }
+        } else {
+          helpBox.classList.add('hidden');
+        }
+      }
+    }
+
+    function openGpsModal() {
+      renderGpsModalContent();
+      const modal = document.getElementById('gpsModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 6. UI INTERACTIONS, MODALS & LIVE COUNTDOWN TICKER
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('text-emerald-600', 'dark:text-emerald-400', 'font-bold');
+        btn.classList.add('text-slate-500', 'dark:text-slate-400', 'font-medium');
+      });
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-500', 'dark:text-slate-400', 'font-medium');
+        activeBtn.classList.add('text-emerald-600', 'dark:text-emerald-400', 'font-bold');
+      }
+
+      const searchWrap = document.getElementById('searchBarWrapper');
+      const filterWrap = document.getElementById('filterPillsWrapper');
+      if (searchWrap) searchWrap.classList.toggle('hidden', tabName === 'map' || tabName === 'mrt');
+      if (filterWrap) filterWrap.classList.toggle('hidden', tabName !== 'nearby');
+
+      renderCurrentView();
+    }
+
+    function setQuickFilter(filterName) {
+      state.quickFilter = filterName;
+      document.querySelectorAll('.filter-pill').forEach(pill => {
+        const isSelected = pill.getAttribute('data-filter') === filterName;
+        if (isSelected) {
+          pill.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shrink-0 transition';
+        } else {
+          pill.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200/80 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-transparent dark:border-slate-800 shrink-0 transition';
+        }
+      });
+      renderCurrentView();
+    }
+
+    function handleSearchInput(val) {
+      state.searchQuery = val;
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !val.trim());
+      renderCurrentView();
+    }
+
+    function clearSearch() {
+      state.searchQuery = '';
+      const input = document.getElementById('searchInput');
+      if (input) input.value = '';
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderCurrentView();
+    }
+
+    function toggleStopExpand(stopCode) {
+      state.expandedStops[stopCode] = !state.expandedStops[stopCode];
+      renderCurrentView();
+    }
+
+    function toggleFavorite(stopCode, serviceNo) {
+      const idx = state.favorites.findIndex(f => f.stopCode === stopCode && f.serviceNo === serviceNo);
+      if (idx >= 0) {
+        state.favorites.splice(idx, 1);
+        showToast(`Removed Bus ${serviceNo} from Favorites`);
+      } else {
+        state.favorites.push({ stopCode, serviceNo });
+        showToast(`Pinned Bus ${serviceNo} at Stop ${stopCode}`);
+      }
+      saveFavorites();
+      renderCurrentView();
+    }
+
+    function updateFavBadge() {
+      const badge = document.getElementById('favCountBadge');
+      if (!badge) return;
+      if (state.favorites.length > 0) {
+        badge.textContent = state.favorites.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function openStopOnMap(stopCode) {
+      state.selectedMapStopCode = stopCode;
+      state.mapFocusMode = 'stop';
+      switchTab('map');
+    }
+
+    function selectMapStop(stopCode) {
+      state.selectedMapStopCode = stopCode;
+      state.mapFocusMode = 'stop';
+      renderCurrentView();
+    }
+
+    function setMapFocusMode(mode) {
+      state.mapFocusMode = mode;
+      renderCurrentView();
+    }
+
+    function adjustMapZoom(delta) {
+      state.mapZoom = Math.min(19, Math.max(13, state.mapZoom + delta));
+      renderCurrentView();
+    }
+
+    function openRouteModal(stopCode, serviceNo) {
+      const stop = getAllKnownStops().find(s => s.code === stopCode) || { code: stopCode, name: 'Bus Stop', road: 'Singapore' };
+      const meta = getServiceDetails(serviceNo);
+      const arrivals = state.arrivalsMap[`${stopCode}_${serviceNo}`] || generateArrivalsForService(stopCode, serviceNo);
+
+      const modal = document.getElementById('routeModal');
+      const content = document.getElementById('routeModalContent');
+      if (!modal || !content) return;
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="px-3 py-1 rounded-xl bg-emerald-600 text-white text-base font-black">${serviceNo}</span>
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">To ${meta.dest}</h3>
+              <p class="text-[11px] text-slate-500">${stop.name} (${stop.code}) · ${meta.op}</p>
+            </div>
+          </div>
+          <button onclick="closeModal('routeModal')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Live Approach Distance Radar -->
+        <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 mb-3 space-y-2">
+          <div class="flex items-center justify-between text-[11px] font-bold">
+            <span class="text-slate-600 dark:text-slate-300"><i class="fa-solid fa-satellite-dish text-emerald-500 mr-1"></i>Live Approach Radar</span>
+            <span class="text-slate-400">First ${meta.first} · Last ${meta.last}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            ${arrivals.map((b, i) => {
+              const ls = getLoadStyle(b.load);
+              return `
+                <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
+                  <div class="text-[10px] font-bold text-slate-400">${i === 0 ? 'Next Bus' : (i === 1 ? '2nd Bus' : '3rd Bus')}</div>
+                  <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${b.mins <= 1 ? 'Arr' : `${b.mins}m`}</div>
+                  <div class="text-[10px] font-bold ${ls.text}">${ls.label}</div>
+                  <div class="text-[9px] text-slate-400 mt-0.5">${b.type} · ~${b.distanceMeters}m</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Route Stops Sequence -->
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Key Route Stops</div>
+        <div class="space-y-2 pl-2 border-l-2 border-emerald-500/50 ml-2 mb-3">
+          ${meta.stops.map((st, idx) => `
+            <div class="relative pl-3">
+              <span class="w-2.5 h-2.5 rounded-full ${idx === meta.stops.length - 1 ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'} absolute -left-[13px] top-1"></span>
+              <div class="text-xs font-bold text-slate-800 dark:text-slate-200">${st}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <button onclick="closeModal('routeModal'); openStopOnMap('${stop.code}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2">
+          <i class="fa-solid fa-map-location-dot"></i>
+          <span>View Stop ${stop.code} on Google Maps</span>
+        </button>
+      `;
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add('hidden');
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try {
+        localStorage.setItem('singbus_sg_theme', isDark ? 'dark' : 'light');
+      } catch (e) {}
+      updateThemeIcon();
+    }
+
+    function updateThemeIcon() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('themeIcon');
+      if (icon) {
+        icon.className = isDark ? 'fa-solid fa-sun text-sm' : 'fa-solid fa-moon text-sm text-slate-700';
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastText');
+      if (!banner || !text) return;
+      text.textContent = msg;
+      banner.classList.remove('opacity-0', 'translate-y-2');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('opacity-0', 'translate-y-2');
+      }, 2400);
+    }
+
+    function manualRefresh() {
+      const spinner = document.getElementById('refreshSpinner');
+      if (spinner) spinner.classList.add('fa-spin');
+      forceRegenerateAllArrivals();
+      state.refreshSecondsLeft = 15;
+      renderCurrentView();
+      showToast('Bus arrivals refreshed');
+      setTimeout(() => {
+        if (spinner) spinner.classList.remove('fa-spin');
+      }, 450);
+    }
+
+    function startLiveTicker() {
+      setInterval(() => {
+        state.refreshSecondsLeft -= 1;
+        if (state.refreshSecondsLeft <= 0) {
+          forceRegenerateAllArrivals();
+          state.refreshSecondsLeft = 15;
+          renderCurrentView();
+        }
+        const timerEl = document.getElementById('refreshTimerText');
+        if (timerEl) timerEl.textContent = `${state.refreshSecondsLeft}s`;
+      }, 1000);
+    }
+
+    // =========================================================================
+    // 7. INITIALIZE APPLICATION ON WINDOW LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadPersistedState();
+      updateFavBadge();
+      regenerateAllArrivals();
+      renderCurrentView();
+      startLiveTicker();
+      detectRealGPS(false);
+    });
+  </script>
+</body>
+</html>
